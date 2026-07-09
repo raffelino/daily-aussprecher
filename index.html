@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aussprecher – Daily-Standup Helfer</title>
+  <style>
+    /* ---------- Design-Grundlagen ---------- */
+    :root {
+      --bg: #0f1220;
+      --panel: #1a1f35;
+      --panel-2: #232a45;
+      --text: #eef1fb;
+      --muted: #9aa3c4;
+      --accent: #6c8cff;
+      --accent-2: #3fd0a4;
+      --danger: #ff6b7d;
+      --gold: #ffcf5c;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(1200px 800px at 70% -10%, #263056 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: clamp(16px, 4vw, 40px);
+    }
+
+    .wrap { max-width: 920px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      margin: 0;
+      letter-spacing: 0.5px;
+    }
+    h1 .emoji { filter: saturate(1.2); }
+
+    .subtitle { color: var(--muted); margin: 4px 0 0; font-size: 0.95rem; }
+
+    /* ---------- Audio-Toggle ---------- */
+    .audio-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.95rem;
+    }
+    .audio-toggle input { accent-color: var(--accent-2); width: 18px; height: 18px; }
+
+    /* ---------- Karten / Panels ---------- */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    @media (min-width: 760px) {
+      .grid { grid-template-columns: 1.1fr 1fr; }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 1.1rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* ---------- Aktueller Sprecher ---------- */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 190px;
+      padding: 10px;
+      background: var(--panel-2);
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      transition: transform 0.15s ease;
+    }
+    .stage.pop { animation: pop 0.35s ease; }
+    @keyframes pop {
+      0% { transform: scale(0.9); }
+      60% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+    .stage .label { color: var(--muted); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; }
+    .stage .name {
+      font-size: clamp(2rem, 7vw, 3.4rem);
+      font-weight: 800;
+      margin: 6px 0;
+      line-height: 1.1;
+    }
+    .stage.closing { box-shadow: inset 0 0 0 2px var(--gold); }
+    .stage .closing-hint {
+      color: var(--gold);
+      font-weight: 600;
+      margin-top: 6px;
+    }
+
+    /* ---------- Buttons ---------- */
+    .btn-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    button.btn {
+      border: none;
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease;
+      color: #0d1020;
+    }
+    button.btn:active { transform: translateY(1px) scale(0.99); }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #8aa2ff); flex: 1; min-width: 160px; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .btn-primary:hover:not(:disabled),
+    .btn-ghost:hover:not(:disabled) { filter: brightness(1.08); }
+
+    .status-line { color: var(--muted); margin: 14px 2px 0; min-height: 1.2em; font-size: 0.95rem; }
+
+    /* ---------- Teilnehmer hinzufügen ---------- */
+    .add-row { display: flex; gap: 10px; margin-bottom: 16px; }
+    .add-row input[type="text"] {
+      flex: 1;
+      background: var(--panel-2);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 1rem;
+    }
+    .add-row input:focus { outline: 2px solid var(--accent); }
+    .add-row button { background: var(--accent-2); }
+
+    /* Datei-Toolbar (Import/Export der Teilnehmerliste) */
+    .file-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .file-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-2);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .file-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    /* ---------- Teilnehmerliste ---------- */
+    ul.people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    li.person {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    li.person.inactive { opacity: 0.5; }
+    li.person.done { border-color: rgba(63, 208, 164, 0.4); }
+    li.person.current { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(108, 140, 255, 0.35); }
+    li.person.closing { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 207, 92, 0.4); }
+
+    li.person .active-box { width: 18px; height: 18px; accent-color: var(--accent-2); cursor: pointer; }
+    li.person .pname { flex: 1; font-size: 1.05rem; font-weight: 600; }
+    li.person .pname[contenteditable="true"] { outline: 2px solid var(--accent); border-radius: 6px; padding: 2px 6px; }
+    li.person .badge { font-size: 1.1rem; width: 1.4em; text-align: center; }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1.05rem;
+      padding: 6px;
+      border-radius: 8px;
+    }
+    .icon-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    .icon-btn.del:hover { color: var(--danger); }
+
+    .empty { color: var(--muted); text-align: center; padding: 20px; font-style: italic; }
+
+    footer { color: var(--muted); text-align: center; margin-top: 28px; font-size: 0.85rem; }
+    kbd {
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 0.85em;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1><span class="emoji">🎙️</span> Aussprecher</h1>
+        <p class="subtitle">Wer ist beim Daily als Nächstes dran?</p>
+      </div>
+      <label class="audio-toggle" title="Namen laut vorlesen">
+        <input type="checkbox" id="audioToggle" checked />
+        <span>🔊 Audio</span>
+      </label>
+    </header>
+
+    <div class="grid">
+      <!-- Linke Karte: Bühne + Auswahl -->
+      <section class="panel">
+        <h2>Am Zug</h2>
+        <div class="stage" id="stage">
+          <span class="label">Bereit</span>
+          <span class="name" id="currentName">—</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="drawBtn">🎲 Wer ist dran?</button>
+          <button class="btn btn-ghost" id="resetBtn">↺ Runde zurücksetzen</button>
+        </div>
+        <p class="status-line" id="statusLine"></p>
+      </section>
+
+      <!-- Rechte Karte: Teilnehmerverwaltung -->
+      <section class="panel">
+        <h2>Teilnehmer</h2>
+        <form class="add-row" id="addForm">
+          <input type="text" id="nameInput" placeholder="Name eingeben…" autocomplete="off" maxlength="40" />
+          <button class="btn" type="submit">＋ Hinzufügen</button>
+        </form>
+        <div class="file-bar">
+          <label class="file-btn" title="Teilnehmerliste aus einer .txt-Datei laden (ersetzt die aktuelle Liste)">
+            📂 Datei importieren
+            <input type="file" id="fileInput" accept=".txt,text/plain" hidden />
+          </label>
+          <button type="button" class="file-btn" id="reloadFileBtn" title="teilnehmer.txt erneut laden (nur mit Web-Server)">↻ teilnehmer.txt</button>
+          <button type="button" class="file-btn" id="exportBtn" title="Aktuelle Liste als teilnehmer.txt speichern">💾 Export .txt</button>
+        </div>
+        <ul class="people" id="peopleList"></ul>
+        <p class="empty" id="emptyHint" hidden>Noch keine Teilnehmer – füge oben welche hinzu.</p>
+      </section>
+    </div>
+
+    <footer>
+      Tipp: <kbd>Enter</kbd> im Namensfeld fügt hinzu · Doppelklick auf einen Namen zum Umbenennen ·
+      Der/die Letzte hat das <strong>Wort zum Sonntag</strong> 🎤
+    </footer>
+  </div>
+
+  <script>
+    "use strict";
+
+    /* =========================================================
+       Aussprecher – Daily-Standup Helfer
+       Reines Frontend, Persistenz über localStorage.
+       ========================================================= */
+
+    const STORAGE_KEY = "aussprecher.people.v1";
+    const AUDIO_KEY = "aussprecher.audio.v1";
+    const ROSTER_FILE = "teilnehmer.txt";
+    // Standard-Roster, falls teilnehmer.txt nicht geladen werden kann (z. B. file://).
+    const DEFAULT_NAMES = [
+      "Alice", "Bob", "Charlie", "Dana", "Erin",
+      "Frank", "Grace", "Heidi", "Ivan",
+    ];
+
+    /** @typedef {{id:string, name:string, active:boolean}} Person */
+
+    /** @type {Person[]} */
+    let people = [];
+    /** IDs in der Reihenfolge, in der sie diese Runde gezogen wurden. */
+    let roundOrder = [];
+    /** ID der aktuell hervorgehobenen Person. */
+    let currentId = null;
+
+    // ---------- DOM-Referenzen ----------
+    const el = {
+      list: document.getElementById("peopleList"),
+      empty: document.getElementById("emptyHint"),
+      addForm: document.getElementById("addForm"),
+      nameInput: document.getElementById("nameInput"),
+      drawBtn: document.getElementById("drawBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      stage: document.getElementById("stage"),
+      currentName: document.getElementById("currentName"),
+      status: document.getElementById("statusLine"),
+      audioToggle: document.getElementById("audioToggle"),
+    };
+
+    // ---------- Persistenz ----------
+    async function loadPeople() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            people = parsed
+              .filter((p) => p && typeof p.name === "string")
+              .map((p) => ({
+                id: String(p.id || genId()),
+                name: p.name,
+                active: p.active !== false,
+              }));
+          }
+        }
+      } catch (e) {
+        console.warn("Konnte gespeicherte Teilnehmer nicht laden:", e);
+      }
+      // Bereits gespeicherte Liste vorhanden -> diese verwenden (persistent).
+      if (people.length > 0) return;
+      // Erststart: Roster aus teilnehmer.txt laden, sonst Standardnamen.
+      const fromFile = await fetchRosterFile();
+      setPeopleFromNames(fromFile && fromFile.length ? fromFile : DEFAULT_NAMES);
+      savePeople();
+    }
+
+    function savePeople() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(people));
+      } catch (e) {
+        console.warn("Konnte Teilnehmer nicht speichern:", e);
+      }
+    }
+
+    function loadAudioPref() {
+      const stored = localStorage.getItem(AUDIO_KEY);
+      el.audioToggle.checked = stored === null ? true : stored === "1";
+    }
+    function saveAudioPref() {
+      localStorage.setItem(AUDIO_KEY, el.audioToggle.checked ? "1" : "0");
+    }
+
+    function genId() {
+      return "p_" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+    }
+
+    // ---------- Roster-Datei (teilnehmer.txt) ----------
+    // Text -> Namensliste. Leerzeilen und Kommentarzeilen (#) werden ignoriert.
+    function parseNames(text) {
+      return text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith("#"));
+    }
+
+    // Ersetzt die Liste durch die übergebenen Namen (alle aktiv) und setzt die Runde zurück.
+    function setPeopleFromNames(names) {
+      people = names.map((n) => ({ id: genId(), name: n, active: true }));
+      roundOrder = [];
+      currentId = null;
+    }
+
+    // Versucht teilnehmer.txt vom (Web-)Server zu laden. Bei file:// nicht möglich -> null.
+    async function fetchRosterFile() {
+      try {
+        const res = await fetch(ROSTER_FILE, { cache: "no-store" });
+        if (!res.ok) return null;
+        return parseNames(await res.text());
+      } catch (e) {
+        return null; // z. B. file:// oder Datei fehlt
+      }
+    }
+
+    // Liste aus beliebigem Textinhalt übernehmen (Import per Datei-Dialog).
+    function importFromText(text, sourceLabel) {
+      const names = parseNames(text);
+      if (names.length === 0) {
+        setStatus("Datei enthält keine gültigen Namen.");
+        return;
+      }
+      setPeopleFromNames(names);
+      savePeople();
+      render();
+      setStatus(names.length + " Teilnehmer aus " + sourceLabel + " geladen.");
+    }
+
+    // teilnehmer.txt erneut vom Server laden (überschreibt die aktuelle Liste).
+    async function reloadFromFile() {
+      const names = await fetchRosterFile();
+      if (!names) {
+        setStatus('teilnehmer.txt nicht erreichbar (nur mit Web-Server). Bitte „Datei importieren" nutzen.');
+        return;
+      }
+      setPeopleFromNames(names);
+      savePeople();
+      render();
+      setStatus(names.length + " Teilnehmer aus teilnehmer.txt geladen.");
+    }
+
+    // Aktuelle Liste als teilnehmer.txt herunterladen (zum Speichern/Weitergeben).
+    function exportRoster() {
+      const header =
+        "# Teilnehmerliste für Aussprecher\n" +
+        "# Eine Person pro Zeile. Leerzeilen und Zeilen mit # werden ignoriert.\n";
+      const body = people.map((p) => p.name).join("\n") + "\n";
+      const blob = new Blob([header + body], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "teilnehmer.txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setStatus("teilnehmer.txt exportiert.");
+    }
+
+    // ---------- Hilfen ----------
+    const activePeople = () => people.filter((p) => p.active);
+    const remainingThisRound = () =>
+      activePeople().filter((p) => !roundOrder.includes(p.id));
+
+    // Ist p die/der Letzte der Runde (Wort zum Sonntag)?
+    // -> gezogen UND es sind keine aktiven Teilnehmer mehr offen.
+    function isClosingPerson(id) {
+      return (
+        roundOrder.length > 0 &&
+        roundOrder[roundOrder.length - 1] === id &&
+        remainingThisRound().length === 0
+      );
+    }
+
+    // ---------- Sprachausgabe ----------
+    function speak(text) {
+      if (!el.audioToggle.checked) return;
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "de-DE";
+        // Bevorzugt eine deutsche Stimme, falls verfügbar.
+        const voices = window.speechSynthesis.getVoices();
+        const de = voices.find((v) => /^de/i.test(v.lang));
+        if (de) u.voice = de;
+        u.rate = 1;
+        u.pitch = 1;
+        window.speechSynthesis.speak(u);
+      } catch (e) {
+        console.warn("Sprachausgabe fehlgeschlagen:", e);
+      }
+    }
+    // Manche Browser laden Stimmen asynchron.
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+
+    // ---------- Ziehen ----------
+    function draw() {
+      const pool = remainingThisRound();
+
+      if (activePeople().length === 0) {
+        setStatus("Keine aktiven Teilnehmer – bitte jemanden aktivieren oder hinzufügen.");
+        return;
+      }
+      if (pool.length === 0) {
+        setStatus("✅ Runde beendet – alle waren dran. Jetzt „Runde zurücksetzen“ für die nächste Runde.");
+        return;
+      }
+
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      roundOrder.push(pick.id);
+      currentId = pick.id;
+
+      const closing = isClosingPerson(pick.id);
+      render();
+      animateStage();
+
+      if (closing) {
+        speak(pick.name + ". Du hast das Wort zum Sonntag. Bitte kein Wetter-Talk!");
+      } else {
+        speak(pick.name + " ist dran.");
+      }
+    }
+
+    function resetRound() {
+      roundOrder = [];
+      currentId = null;
+      window.speechSynthesis && window.speechSynthesis.cancel();
+      setStatus("Neue Runde bereit.");
+      render();
+    }
+
+    function animateStage() {
+      el.stage.classList.remove("pop");
+      // Reflow erzwingen, damit die Animation neu startet.
+      void el.stage.offsetWidth;
+      el.stage.classList.add("pop");
+    }
+
+    function setStatus(msg) {
+      el.status.textContent = msg;
+    }
+
+    // ---------- Teilnehmer-Aktionen ----------
+    function addPerson(name) {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      people.push({ id: genId(), name: trimmed, active: true });
+      savePeople();
+      render();
+    }
+
+    function removePerson(id) {
+      people = people.filter((p) => p.id !== id);
+      roundOrder = roundOrder.filter((rid) => rid !== id);
+      if (currentId === id) currentId = null;
+      savePeople();
+      render();
+    }
+
+    function toggleActive(id) {
+      const p = people.find((x) => x.id === id);
+      if (!p) return;
+      p.active = !p.active;
+      // Deaktivierte Person aus der laufenden Runde nehmen.
+      if (!p.active) {
+        roundOrder = roundOrder.filter((rid) => rid !== id);
+        if (currentId === id) currentId = null;
+      }
+      savePeople();
+      render();
+    }
+
+    function renamePerson(id, newName) {
+      const p = people.find((x) => x.id === id);
+      if (!p) return;
+      const trimmed = newName.trim();
+      if (trimmed) p.name = trimmed;
+      savePeople();
+      render();
+    }
+
+    // ---------- Rendering ----------
+    function render() {
+      // Bühne / aktueller Sprecher
+      const current = people.find((p) => p.id === currentId);
+      const closing = current && isClosingPerson(current.id);
+      el.stage.classList.toggle("closing", !!closing);
+
+      if (current) {
+        el.stage.querySelector(".label").textContent = closing ? "Wort zum Sonntag" : "Am Zug";
+        el.currentName.textContent = current.name;
+        let hint = el.stage.querySelector(".closing-hint");
+        if (closing) {
+          if (!hint) {
+            hint = document.createElement("span");
+            hint.className = "closing-hint";
+            el.stage.appendChild(hint);
+          }
+          hint.textContent = "🎤 Du hast das Wort zum Sonntag – bitte kein Wetter-Talk!";
+        } else if (hint) {
+          hint.remove();
+        }
+      } else {
+        el.stage.querySelector(".label").textContent = "Bereit";
+        el.currentName.textContent = "—";
+        const hint = el.stage.querySelector(".closing-hint");
+        if (hint) hint.remove();
+      }
+
+      // Fortschritts-Status
+      const total = activePeople().length;
+      const done = roundOrder.length;
+      if (total > 0) {
+        const left = remainingThisRound().length;
+        if (left === 0 && done > 0) {
+          if (!el.status.textContent.startsWith("✅")) {
+            setStatus("✅ Runde beendet – alle waren dran.");
+          }
+        } else {
+          setStatus(`Runde: ${done}/${total} dran · noch ${left} offen`);
+        }
+      } else {
+        setStatus("");
+      }
+
+      // Draw-Button deaktivieren, wenn niemand mehr offen ist.
+      el.drawBtn.disabled = total === 0 || remainingThisRound().length === 0;
+
+      // Teilnehmerliste
+      el.list.innerHTML = "";
+      el.empty.hidden = people.length > 0;
+
+      people.forEach((p) => {
+        const li = document.createElement("li");
+        li.className = "person";
+        const drawn = roundOrder.includes(p.id);
+        const isClosing = isClosingPerson(p.id);
+        if (!p.active) li.classList.add("inactive");
+        if (drawn) li.classList.add("done");
+        if (p.id === currentId) li.classList.add("current");
+        if (isClosing) li.classList.add("closing");
+
+        // Aktiv-Checkbox
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "active-box";
+        cb.checked = p.active;
+        cb.title = p.active ? "Aktiv – klicken zum Deaktivieren" : "Abwesend – klicken zum Aktivieren";
+        cb.addEventListener("change", () => toggleActive(p.id));
+
+        // Name (per Doppelklick editierbar)
+        const name = document.createElement("span");
+        name.className = "pname";
+        name.textContent = p.name;
+        name.title = "Doppelklick zum Umbenennen";
+        name.addEventListener("dblclick", () => startRename(name, p.id));
+
+        // Status-Badge
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = isClosing ? "🎤" : drawn ? "✓" : "";
+        badge.title = isClosing ? "Wort zum Sonntag" : drawn ? "War dran" : "";
+
+        // Umbenennen-Button
+        const editBtn = document.createElement("button");
+        editBtn.className = "icon-btn";
+        editBtn.textContent = "✏️";
+        editBtn.title = "Umbenennen";
+        editBtn.addEventListener("click", () => startRename(name, p.id));
+
+        // Löschen-Button
+        const delBtn = document.createElement("button");
+        delBtn.className = "icon-btn del";
+        delBtn.textContent = "🗑️";
+        delBtn.title = "Entfernen";
+        delBtn.addEventListener("click", () => removePerson(p.id));
+
+        li.append(cb, name, badge, editBtn, delBtn);
+        el.list.appendChild(li);
+      });
+    }
+
+    function startRename(nameEl, id) {
+      nameEl.setAttribute("contenteditable", "true");
+      nameEl.focus();
+      // Text markieren
+      const range = document.createRange();
+      range.selectNodeContents(nameEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+
+      const finish = (commit) => {
+        nameEl.removeAttribute("contenteditable");
+        nameEl.removeEventListener("blur", onBlur);
+        nameEl.removeEventListener("keydown", onKey);
+        if (commit) renamePerson(id, nameEl.textContent);
+        else render();
+      };
+      const onBlur = () => finish(true);
+      const onKey = (e) => {
+        if (e.key === "Enter") { e.preventDefault(); finish(true); }
+        else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+      };
+      nameEl.addEventListener("blur", onBlur);
+      nameEl.addEventListener("keydown", onKey);
+    }
+
+    // ---------- Event-Verdrahtung ----------
+    el.addForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      addPerson(el.nameInput.value);
+      el.nameInput.value = "";
+      el.nameInput.focus();
+    });
+    el.drawBtn.addEventListener("click", draw);
+    el.resetBtn.addEventListener("click", resetRound);
+    el.audioToggle.addEventListener("change", () => {
+      saveAudioPref();
+      if (!el.audioToggle.checked && window.speechSynthesis) window.speechSynthesis.cancel();
+    });
+
+    // Datei-Toolbar: Import / Neu laden / Export
+    document.getElementById("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      importFromText(text, file.name);
+      e.target.value = ""; // erlaubt erneutes Laden derselben Datei
+    });
+    document.getElementById("reloadFileBtn").addEventListener("click", reloadFromFile);
+    document.getElementById("exportBtn").addEventListener("click", exportRoster);
+
+    // ---------- Start ----------
+    (async function init() {
+      await loadPeople();
+      loadAudioPref();
+      render();
+    })();
+  </script>
+</body>
+</html>

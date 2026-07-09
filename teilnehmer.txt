@@ -1,0 +1,11 @@
+# Teilnehmerliste für Aussprecher
+# Eine Person pro Zeile. Leerzeilen und Zeilen mit # werden ignoriert.
+Alice
+Bob
+Charlie
+Dana
+Erin
+Frank
+Grace
+Heidi
+Ivan
