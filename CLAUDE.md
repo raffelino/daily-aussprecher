@@ -16,7 +16,7 @@ python3 -m http.server 8000   # dann http://localhost:8000
 
 **Immer über einen Web-Server testen, nicht per `file://`.** Der Erststart-Import von `teilnehmer.txt` läuft über `fetch()`, das unter `file://` von der Browser-Sicherheitsrichtlinie blockiert wird. Bei `file://` greift dann nur die eingebaute Standardliste (`DEFAULT_NAMES`).
 
-Es gibt keine Tests, keinen Linter und keine CI. Verifikation erfolgt manuell im Browser — DevTools-Konsole auf Fehler prüfen ist Teil der Akzeptanzkriterien (siehe README).
+Es gibt keinen Linter und keine CI. Für die App-Logik gibt es einen schlanken, abhängigkeitsfreien Node-Test (`node --test`, siehe „Tests" unten); UI-Verhalten wird weiterhin manuell im Browser verifiziert — DevTools-Konsole auf Fehler prüfen ist Teil der Akzeptanzkriterien (siehe README).
 
 ## Zustandsmodell (wichtig zu verstehen)
 
@@ -29,9 +29,19 @@ Folge daraus: Eine Änderung an `teilnehmer.txt` wirkt sich **nicht** automatisc
 
 ## Rundenlogik
 
-- `roundOrder` (Array von IDs) hält fest, wer in der laufenden Runde schon dran war. `remainingThisRound()` = aktive Personen minus bereits gezogene → garantiert jede aktive Person genau einmal pro Runde.
-- `isClosingPerson(id)` ist true, wenn die Person zuletzt gezogen wurde **und** niemand mehr offen ist → sie bekommt das „Wort zum Sonntag" (🎤). Diese Bedingung steuert Badge, Bühnen-Highlight und die Sprachansage.
-- Deaktivieren einer Person entfernt sie aus `roundOrder`; „Runde zurücksetzen" leert `roundOrder`.
+- `roundOrder` (Array von IDs) hält fest, wer in der laufenden Runde schon dran war. `skippedThisRound` (Array von IDs) hält fest, wer für die laufende Runde übersprungen wurde, ohne gezogen zu sein. `remainingThisRound()` = aktive Personen minus bereits gezogene minus übersprungene → garantiert jede aktive, nicht übersprungene Person genau einmal pro Runde.
+- `isClosingPerson(id)` ist true, wenn die Person zuletzt gezogen wurde **und** niemand mehr offen ist → sie bekommt das „Wort zum Sonntag" (🎤). Diese Bedingung steuert Badge, Bühnen-Highlight und die Sprachansage. Übersprungene Personen können nie „closing" sein, da sie nie in `roundOrder` landen.
+- Deaktivieren einer Person entfernt sie aus `roundOrder` **und** `skippedThisRound`; Entfernen einer Person räumt beide Arrays ebenfalls auf; „Runde zurücksetzen" leert beide.
+
+## Tests
+
+Zero-Dependency-Node-Tests unter `tests/` (`node --test`, siehe `package.json`):
+
+- `tests/dom-stub.mjs` – minimaler Fake-DOM/`localStorage`.
+- `tests/load-app.mjs` – extrahiert das `<script>` aus `index.html` und führt es via `node:vm` gegen den Fake-DOM aus; liefert das Test-Hook-Objekt zurück.
+- Der App-Code selbst hängt am Ende seines `<script>`-Blocks einen Test-Hook-Block an (`__aussprecherTestHooks__`), der **nur** aktiv wird, wenn vorher `globalThis.__AUSSPRECHER_TEST__` gesetzt wurde – im normalen Browser-Betrieb ohne Effekt.
+- `tests/*.test.mjs` – eigentliche Testfälle mit `node:test` + `node:assert/strict`.
+- **Cross-Realm-Falle:** Arrays/Objekte, die aus der vm-Sandbox zurückkommen, haben einen anderen `Array`-Prototyp als der Test-Realm. `assert.deepEqual` schlägt dann trotz inhaltlich gleicher Werte fehl („same structure but are not reference-equal"). Fix: vor dem Vergleich in den Haupt-Realm spreaden (`[...wert]`) oder in ein `Set`/eine Prüfung auf primitive Werte umwandeln.
 
 ## Fallstricke
 

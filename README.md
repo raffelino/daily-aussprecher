@@ -31,6 +31,7 @@ Wähle eine Variante:
 | Umbenennen | **Doppelklick** auf den Namen (oder ✏️), Enter bestätigt, Esc bricht ab |
 | Entfernen | 🗑️ |
 | Abwesend markieren | Checkbox links am Namen abwählen (bleibt gespeichert, wird aber nicht gezogen) |
+| Für diese Runde überspringen | ⏭️ neben dem Namen (z. B. wenn jemand kurz nicht am Platz ist) – ↩️ nimmt wieder auf |
 | Nächste Person ziehen | **🎲 Wer ist dran?** |
 | Neue Runde | **↺ Runde zurücksetzen** |
 | Audio an/aus | 🔊-Schalter oben rechts |
@@ -60,6 +61,7 @@ Charlie
 ## Funktionsweise
 
 - **Faire Runde:** Innerhalb einer Runde wird jede aktive Person **genau einmal** gezogen (kein doppeltes Ziehen). Wenn alle dran waren, erscheint „✅ Runde beendet".
+- **Überspringen:** Eine für die laufende Runde übersprungene Person zählt nicht als „dran" und wird nicht gezogen, bleibt aber Teil der Teilnehmerliste. Mit „Runde zurücksetzen" ist sie automatisch wieder dabei.
 - **Wort zum Sonntag:** Die zuletzt gezogene Person einer vollständigen Runde bekommt automatisch das Schlusswort (🎤 + eigener Sprach-Hinweis).
 - **Persistenz:** Die Teilnehmerliste und die Audio-Einstellung werden im `localStorage` des Browsers gespeichert und bleiben nach einem Reload erhalten.
 - **Audio:** Nutzt die Web Speech API (`speechSynthesis`) mit deutscher Stimme, falls der Browser eine anbietet. Ist der Browser ohne Sprachunterstützung, funktioniert alles Übrige normal weiter.
