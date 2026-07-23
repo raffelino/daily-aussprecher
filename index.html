@@ -197,6 +197,7 @@
     li.person.done { border-color: rgba(63, 208, 164, 0.4); }
     li.person.current { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(108, 140, 255, 0.35); }
     li.person.closing { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 207, 92, 0.4); }
+    li.person.skipped { opacity: 0.65; border-style: dashed; border-color: rgba(255, 255, 255, 0.2); }
 
     li.person .active-box { width: 18px; height: 18px; accent-color: var(--accent-2); cursor: pointer; }
     li.person .pname { flex: 1; font-size: 1.05rem; font-weight: 600; }
@@ -304,6 +305,8 @@
     let people = [];
     /** IDs in der Reihenfolge, in der sie diese Runde gezogen wurden. */
     let roundOrder = [];
+    /** IDs, die für die laufende Runde übersprungen wurden (ohne gezogen zu sein). */
+    let skippedThisRound = [];
     /** ID der aktuell hervorgehobenen Person. */
     let currentId = null;
 
@@ -442,7 +445,9 @@
     // ---------- Hilfen ----------
     const activePeople = () => people.filter((p) => p.active);
     const remainingThisRound = () =>
-      activePeople().filter((p) => !roundOrder.includes(p.id));
+      activePeople().filter(
+        (p) => !roundOrder.includes(p.id) && !skippedThisRound.includes(p.id)
+      );
 
     // Ist p die/der Letzte der Runde (Wort zum Sonntag)?
     // -> gezogen UND es sind keine aktiven Teilnehmer mehr offen.
@@ -508,6 +513,7 @@
 
     function resetRound() {
       roundOrder = [];
+      skippedThisRound = [];
       currentId = null;
       window.speechSynthesis && window.speechSynthesis.cancel();
       setStatus("Neue Runde bereit.");
@@ -537,6 +543,7 @@
     function removePerson(id) {
       people = people.filter((p) => p.id !== id);
       roundOrder = roundOrder.filter((rid) => rid !== id);
+      skippedThisRound = skippedThisRound.filter((sid) => sid !== id);
       if (currentId === id) currentId = null;
       savePeople();
       render();
@@ -549,9 +556,25 @@
       // Deaktivierte Person aus der laufenden Runde nehmen.
       if (!p.active) {
         roundOrder = roundOrder.filter((rid) => rid !== id);
+        skippedThisRound = skippedThisRound.filter((sid) => sid !== id);
         if (currentId === id) currentId = null;
       }
       savePeople();
+      render();
+    }
+
+    // Person für die laufende Runde überspringen (bleibt „offen", wird aber nicht gezogen).
+    function skipPerson(id) {
+      const p = people.find((x) => x.id === id);
+      if (!p || !p.active) return;
+      if (roundOrder.includes(id) || skippedThisRound.includes(id)) return;
+      skippedThisRound.push(id);
+      render();
+    }
+
+    // Übersprungene Person wieder in den Pool der laufenden Runde aufnehmen.
+    function unskipPerson(id) {
+      skippedThisRound = skippedThisRound.filter((sid) => sid !== id);
       render();
     }
 
@@ -595,14 +618,20 @@
       // Fortschritts-Status
       const total = activePeople().length;
       const done = roundOrder.length;
+      const skippedCount = skippedThisRound.length;
       if (total > 0) {
         const left = remainingThisRound().length;
         if (left === 0 && done > 0) {
           if (!el.status.textContent.startsWith("✅")) {
-            setStatus("✅ Runde beendet – alle waren dran.");
+            const suffix =
+              skippedCount > 0
+                ? ` – ${skippedCount} übersprungen.`
+                : " – alle waren dran.";
+            setStatus("✅ Runde beendet" + suffix);
           }
         } else {
-          setStatus(`Runde: ${done}/${total} dran · noch ${left} offen`);
+          const skipHint = skippedCount > 0 ? ` · ${skippedCount} übersprungen` : "";
+          setStatus(`Runde: ${done}/${total} dran · noch ${left} offen${skipHint}`);
         }
       } else {
         setStatus("");
@@ -619,9 +648,11 @@
         const li = document.createElement("li");
         li.className = "person";
         const drawn = roundOrder.includes(p.id);
+        const skipped = skippedThisRound.includes(p.id);
         const isClosing = isClosingPerson(p.id);
         if (!p.active) li.classList.add("inactive");
         if (drawn) li.classList.add("done");
+        if (skipped) li.classList.add("skipped");
         if (p.id === currentId) li.classList.add("current");
         if (isClosing) li.classList.add("closing");
 
@@ -643,8 +674,26 @@
         // Status-Badge
         const badge = document.createElement("span");
         badge.className = "badge";
-        badge.textContent = isClosing ? "🎤" : drawn ? "✓" : "";
-        badge.title = isClosing ? "Wort zum Sonntag" : drawn ? "War dran" : "";
+        badge.textContent = isClosing ? "🎤" : drawn ? "✓" : skipped ? "⏭️" : "";
+        badge.title = isClosing
+          ? "Wort zum Sonntag"
+          : drawn
+          ? "War dran"
+          : skipped
+          ? "Übersprungen"
+          : "";
+
+        // Überspringen-Button (nur relevant, solange aktiv und noch nicht gezogen)
+        const skipBtn = document.createElement("button");
+        skipBtn.className = "icon-btn skip";
+        skipBtn.hidden = !(p.active && !drawn);
+        skipBtn.textContent = skipped ? "↩️" : "⏭️";
+        skipBtn.title = skipped
+          ? "Wieder in die Runde aufnehmen"
+          : "Für diese Runde überspringen";
+        skipBtn.addEventListener("click", () =>
+          skipped ? unskipPerson(p.id) : skipPerson(p.id)
+        );
 
         // Umbenennen-Button
         const editBtn = document.createElement("button");
@@ -660,7 +709,7 @@
         delBtn.title = "Entfernen";
         delBtn.addEventListener("click", () => removePerson(p.id));
 
-        li.append(cb, name, badge, editBtn, delBtn);
+        li.append(cb, name, badge, skipBtn, editBtn, delBtn);
         el.list.appendChild(li);
       });
     }
@@ -715,6 +764,32 @@
     });
     document.getElementById("reloadFileBtn").addEventListener("click", reloadFromFile);
     document.getElementById("exportBtn").addEventListener("click", exportRoster);
+
+    // ---------- Test-Hooks ----------
+    // Nur aktiv, wenn vorher global gesetzt (siehe tests/load-app.mjs).
+    // Ohne Effekt im normalen Browser-Betrieb.
+    if (typeof globalThis !== "undefined" && globalThis.__AUSSPRECHER_TEST__) {
+      globalThis.__aussprecherTestHooks__ = {
+        parseNames,
+        setPeopleFromNames,
+        addPerson,
+        removePerson,
+        toggleActive,
+        resetRound,
+        draw,
+        skipPerson,
+        unskipPerson,
+        remainingThisRound,
+        isClosingPerson,
+        activePeople,
+        getState: () => ({
+          people: people.map((p) => ({ ...p })),
+          roundOrder: [...roundOrder],
+          skippedThisRound: [...skippedThisRound],
+          currentId,
+        }),
+      };
+    }
 
     // ---------- Start ----------
     (async function init() {
